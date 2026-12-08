@@ -1,0 +1,50 @@
+name: Publish HOME FIELD to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Download and verify the exhibition
+        shell: bash
+        env:
+          RELEASE_TAG: web-20261209
+          ARCHIVE_SHA256: ef594c72dc2789e7ea124f1b216dce06482ec9c3b2b466c40390afe7fe253f21
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/home-field-site.zip"
+          site="$RUNNER_TEMP/home-field-site"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/home-field-site.zip"
+          curl --fail --location --silent --show-error --retry 3 --connect-timeout 15 --output "$archive" "$url"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | sha256sum -c -
+          unzip -q "$archive" -d "$site"
+          test -s "$site/index.html"
+          test -s "$site/assets/opening-trails-1129.mp4"
+          test -s "$site/assets/background-music.mp3"
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/home-field-site
+
+      - name: Deploy exhibition
+        id: deployment
+        uses: actions/deploy-pages@v4
